@@ -1,0 +1,24 @@
+# Сборка и запуск на настоящей Windows при каждом изменении
+name: check
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Сборка
+        shell: bash
+        run: RUSTFLAGS="-C target-feature=+crt-static" cargo build --release --locked
+      - name: Запуск
+        shell: pwsh
+        run: |
+          $p = Start-Process target\release\LASH.exe -PassThru
+          Start-Sleep 10
+          $p.Refresh()
+          if ($p.HasExited) { "Закрылась, код $($p.ExitCode)"; exit 1 }
+          "Память: $([math]::Round($p.WorkingSet64/1MB)) МБ, окно: $($p.MainWindowTitle)"
+          Stop-Process $p
