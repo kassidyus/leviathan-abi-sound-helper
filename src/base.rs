@@ -139,4 +139,4 @@ pub const RAW: &[(usize, u8, u8, char, &[u8])] = &[
     (30, 2, 1, 'p', include_bytes!("../assets/i/glasses.png")),
 ];
 /// Группа, которую легче всего спутать на слух, если такая есть.
-pub const NEAR: &[Option<usize>] = &[None, Some(15), None, None, Some(8), None, None, Some(20), Some(15), Some(11), Some(4), Some(9), Some(4), None, Some(19), Some(8), None, None, Some(24), Some(24), Some(7), None, Some(19), None, Some(8), None, Some(4), Some(8), None, None, None];
+pub const NEAR: &[Option<usize>] = &[None, None, None, None, Some(8), None, None, Some(20), Some(27), Some(11), Some(4), Some(9), Some(4), None, Some(19), None, None, None, Some(24), Some(24), Some(7), None, Some(19), None, Some(8), None, Some(4), Some(8), None, None, None];
