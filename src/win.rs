@@ -388,7 +388,7 @@ impl App {
         self.air.out.lock().unwrap().2 = None;
         unsafe {
             if self.ui.on {
-                self.ui.seen.clear();
+                self.ui.now = None;
                 if IsIconic(self.h).as_bool() {
                     let _ = ShowWindow(self.h, SW_SHOWNOACTIVATE);
                 }
@@ -540,7 +540,7 @@ impl App {
                 self.ui.level = lv;
                 self.ui.msg = if ok == Some(false) { self.t("Нет звука с этого устройства, выбери другое", "No sound from this device, pick another") } else { String::new() };
                 for h in hits {
-                    self.ui.hear(h.group, h.part, h.score);
+                    self.ui.hear(h.group);
                     unsafe { SetTimer(Some(self.h), 1, 33, None) };
                 }
             }

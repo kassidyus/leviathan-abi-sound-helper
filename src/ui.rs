@@ -111,20 +111,13 @@ pub enum Upd {
     /// 0 — нет связи, 1 — файл битый, 2 — нельзя записать
     Fail(u8),
 }
-pub struct Seen {
-    /// какие звуки совпали: 1 — взял, 2 — положил
-    pub parts: u8,
-    pub group: usize,
-    pub score: f32,
-    at: std::time::Instant,
-}
 #[derive(Default)]
 pub struct Ui {
     pub cfg: Cfg,
     pub items: Vec<Item>,
     pub on: bool,
-    /// последние звуки, новый первым
-    pub seen: Vec<Seen>,
+    /// группа последнего звука
+    pub now: Option<usize>,
     /// вспышка рамки при новом звуке: 1 → 0
     pub flash: f32,
     pub level: f32,
@@ -180,21 +173,8 @@ impl Ui {
     fn hot(&self, a: Act) -> bool {
         self.hover == Some(a)
     }
-    pub fn hear(&mut self, group: usize, part: u8, score: f32) {
-        // «взял» и «положил» — один и тот же предмет, карточку не дублируем
-        if let Some(s) = self.seen.first_mut().filter(|s| s.group == group) {
-            // обрезанный или заглушённый повтор не портит уже чистое совпадение
-            if s.at.elapsed().as_secs_f32() < 5.0 {
-                s.score = s.score.max(score);
-                s.parts |= part;
-            } else {
-                (s.score, s.parts) = (score, part);
-            }
-            s.at = std::time::Instant::now();
-        } else {
-            self.seen.insert(0, Seen { group, parts: part, score, at: std::time::Instant::now() });
-            self.seen.truncate(4);
-        }
+    pub fn hear(&mut self, group: usize) {
+        self.now = Some(group);
         self.flash = 1.0;
     }
     fn of(&self, g: usize) -> impl Iterator<Item = &Item> {
@@ -212,9 +192,9 @@ impl Ui {
         20.0 + rows * z + (rows - 1.0) * 7.0
     }
     fn cards(&self) -> f32 {
-        match self.seen.first() {
+        match self.now {
             None => 118.0,
-            Some(s) => 24.0 + self.block(s.group) + base::NEAR[s.group].map_or(0.0, |g| 34.0 + self.block(g)),
+            Some(s) => 24.0 + self.block(s) + base::NEAR[s].map_or(0.0, |g| 34.0 + self.block(g)),
         }
     }
     fn head(&self) -> f32 {
@@ -226,9 +206,6 @@ impl Ui {
             h += 52.0 + 22.0;
             if self.banner().is_some() {
                 h += 48.0
-            }
-            if self.seen.len() > 1 {
-                h += 84.0
             }
             if self.cfg.gear {
                 h += 8.0 + 8.0 * 42.0 + 32.0
@@ -311,25 +288,6 @@ impl Ui {
         if cmp {
             return;
         }
-        if self.seen.len() > 1 {
-            y += 24.0;
-            c.text(M, y, F::Text, 14.0, DIM, self.t("Раньше", "Earlier"));
-            y += 10.0;
-            let w = (W - 2.0 * M - 16.0) / 3.0;
-            for (k, s) in self.seen.iter().enumerate().skip(1) {
-                let q = r(M + (k - 1) as f32 * (w + 8.0), y, w, 50.0);
-                c.cut(q, 9.0, HULL, 1.0);
-                let l: Vec<&Item> = self.of(s.group).collect();
-                let more = l.len() > 3;
-                for (j, i) in l.iter().take(if more { 2 } else { 3 }).enumerate() {
-                    put(c, r(q.x + 6.0 + j as f32 * 40.0, q.y + 6.0, 38.0, 38.0), &i.pic);
-                }
-                if more {
-                    c.text_c(q.x + 105.0, q.y + 31.0, F::Bold, 16.0, FOG, &format!("+{}", l.len() - 2));
-                }
-            }
-            y += 50.0;
-        }
         y += 16.0;
         if self.cfg.gear {
             y = self.gear(c, y);
@@ -376,7 +334,7 @@ impl Ui {
         self.hits.push((q, Act::Toggle));
     }
     fn panel(&self, c: &mut Canvas, y: f32) {
-        let Some(s) = self.seen.first() else {
+        let Some(s) = self.now else {
             let q = r(M, y, W - 2.0 * M, self.cards());
             c.cut(q, 14.0, HULL, 1.0);
             c.cut_line(q, 14.0, SEAM, 1.0);
@@ -391,9 +349,9 @@ impl Ui {
             return;
         };
         c.text(M + 2.0, y + 15.0, F::Bold, 17.0, BONE, self.t("Этот звук", "This sound"));
-        self.group(c, y + 24.0, s.group, true);
-        if let Some(g) = base::NEAR[s.group] {
-            let y = y + 24.0 + self.block(s.group);
+        self.group(c, y + 24.0, s, true);
+        if let Some(g) = base::NEAR[s] {
+            let y = y + 24.0 + self.block(s);
             c.text(M + 2.0, y + 25.0, F::Bold, 17.0, FOG, self.t("Похожий звук", "Similar sound"));
             self.group(c, y + 34.0, g, false);
         }
@@ -600,7 +558,7 @@ const HELP_RU: &str = "# Важно
 3. Закончишь — нажми «Стоп» или снова F8.
 # Что в окне
 «Этот звук» — все вещи из базы, которые звучат так же. Сначала красные, потом золотые и фиолетовые. Если их несколько, сверь размер: квадратики в углу картинки показывают, сколько клеток занимает вещь. Полоска снизу — редкость.
-«Похожий звук» — группа, которую легко спутать на слух. Появляется, только если такая есть. В строке «Раньше» до трёх прошлых звуков.
+«Похожий звук» — группа, которую легко спутать на слух. Появляется, только если такая есть.
 В базе нет вещей 1×3 и 3×1, фиолетовых 1×1, а также синих и ниже. Если окно не изменилось, такого звука в базе нет или его заглушил шум.
 # Порог
 Насколько звук должен совпасть, чтобы его показать. В тишине свои предметы дают 95–100%, чужие звуки обычно ниже 30%. Обычно хватает 33%. Если показывает лишнее, подними до 50%.
@@ -621,7 +579,7 @@ This is an unofficial program, not affiliated with the developers of Arena Break
 3. When done, press Stop or F8 again.
 # What you see
 This sound lists every library item that sounds the same: red first, then gold and purple. If there are several, check the size: the squares in the corner show how many cells an item takes. The bottom line is its rarity.
-Similar sound is a group that is easy to confuse by ear. It appears only when there is one. Earlier lists up to three previous sounds.
+Similar sound is a group that is easy to confuse by ear. It appears only when there is one.
 The library has no 1×3 or 3×1 items, no purple 1×1 items and nothing blue or below. If nothing changes, the sound is not in the library or noise covered it.
 # Threshold
 How close a match must be to show. In silence known items score 95–100%, other sounds are usually below 30%. 33% suits most cases. If it shows too much, raise it to 50%.

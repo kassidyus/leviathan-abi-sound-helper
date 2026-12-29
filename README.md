@@ -17,7 +17,7 @@
 - **«Похожий звук»:** группа, которую легко спутать на слух, если такая есть.
 - **Показывает размер.** Квадратики в углу картинки помогают отличить вещи с одинаковым звуком.
 - **Различает «взял» и «положил».** Для каждой группы записаны оба звука.
-- **Успевает за быстрыми рывками** и помнит три прошлых звука.
+- **Успевает за быстрыми рывками**: в окне всегда последний звук.
 - **Работает сквозь шум.** Громкость игры на распознавание не влияет.
 - **Не мешает играть.** Клавиша старта, компактный вид, прозрачность. Клик по окну не забирает фокус у игры.
 - **Обновляется сама.** Когда выходит новая версия, появляется кнопка «Обновить».
@@ -121,7 +121,7 @@
 - **Similar sound:** a group that is easy to confuse by ear, when there is one.
 - **Shows the size.** The squares in the corner of a picture help tell apart items with the same sound.
 - **Tells picking up from putting down.** Both sounds are recorded for every group.
-- **Keeps up with quick drags** and remembers the three previous sounds.
+- **Keeps up with quick drags**: the window always shows the latest sound.
 - **Works through noise.** Game volume does not affect recognition.
 - **Stays out of the way.** Start hotkey, compact view, transparency. Clicking the window does not take focus from the game.
 - **Updates itself.** When a new version is out, an Update button appears.

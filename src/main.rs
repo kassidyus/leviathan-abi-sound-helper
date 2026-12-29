@@ -51,10 +51,10 @@ fn shots(dir: &str) {
         c.pm.save_png(format!("{dir}/{n}.png")).unwrap();
     };
     go("1", &|_| {});
-    go("u", &|u| { u.on = true; u.upd = ui::Upd::New("1.6.0".into()); u.cfg.gear = true; u.hear(1, 1, 0.9) });
-    go("2", &|u| { u.on = true; u.level = 0.4; u.hear(0, 1, 0.99) });
-    go("3", &|u| { u.on = true; u.level = 0.2; for g in [2, 7, 0, 1] { u.hear(g, 1, 0.97) } u.cfg.gear = true; u.flash = 0.0 });
-    go("4", &|u| { u.on = true; u.cfg.compact = true; u.hear(2, 1, 0.64) });
+    go("u", &|u| { u.on = true; u.upd = ui::Upd::New("1.6.0".into()); u.cfg.gear = true; u.hear(1) });
+    go("2", &|u| { u.on = true; u.level = 0.4; u.hear(0) });
+    go("3", &|u| { u.on = true; u.level = 0.2; for g in [2, 7, 0, 1] { u.hear(g) } u.cfg.gear = true; u.flash = 0.0 });
+    go("4", &|u| { u.on = true; u.cfg.compact = true; u.hear(2) });
     go("5", &|u| { u.cfg.en = true; u.cfg.gear = true; u.list = true; u.cfg.dev = "a".into() });
     for en in [false, true] {
         let mut f = gfx::Fonts::new();
@@ -65,7 +65,7 @@ fn shots(dir: &str) {
         println!("справка {h}");
     }
     for g in 0..base::NEAR.len() {
-        go(&format!("z{g}"), &|u| { u.on = true; u.cfg.compact = true; u.hear(g, 3, 0.99); u.flash = 0.0 });
+        go(&format!("z{g}"), &|u| { u.on = true; u.cfg.compact = true; u.hear(g); u.flash = 0.0 });
     }
-    go("6", &|u| { u.on = true; u.cfg.compact = true; u.hear(9, 1, 0.99) });
+    go("6", &|u| { u.on = true; u.cfg.compact = true; u.hear(9) });
 }
