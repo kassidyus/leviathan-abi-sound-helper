@@ -70,7 +70,7 @@
 
 **SHA-256 файла `LASH.exe`, версия <!--ver-->1.5.0<!--/ver-->:**
 
-<code><!--sha-->появится после выпуска<!--/sha--></code>
+<code><!--sha-->81d9c614b19d8b75402d289875b35c3d85a5c8f71e7af5edb25cef46e7d3b381<!--/sha--></code>
 
 1. Открой папку, куда скачался файл.
 2. Зажми **Shift**, нажми правой кнопкой по пустому месту и выбери **«Открыть в терминале»** или «Открыть окно PowerShell здесь».
@@ -172,7 +172,7 @@ Download the program **only** from [Releases](../../releases/latest).
 
 **SHA-256 of `LASH.exe`, version <!--ver-->1.5.0<!--/ver-->:**
 
-<code><!--sha-->available after release<!--/sha--></code>
+<code><!--sha-->81d9c614b19d8b75402d289875b35c3d85a5c8f71e7af5edb25cef46e7d3b381<!--/sha--></code>
 
 1. Open the folder with the downloaded file.
 2. Hold **Shift**, right-click an empty space and choose **"Open in Terminal"** or "Open PowerShell window here".
