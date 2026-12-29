@@ -1,5 +1,5 @@
 //! Окно, звук и клавиша в Windows. К игре программа не прикасается: слушает только звук колонок.
-use crate::{ear, gfx::*, ui::*};
+use crate::{ear, gfx::*, net, ui::*};
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -26,6 +26,7 @@ const FLOW: EDataFlow = if cfg!(feature = "wine") { eCapture } else { eRender };
 const LOOP: u32 = if cfg!(feature = "wine") { 0 } else { AUDCLNT_STREAMFLAGS_LOOPBACK };
 const WM_EAR: u32 = WM_APP + 1;
 const WM_SHOW: u32 = WM_APP + 2;
+const WM_UPD: u32 = WM_APP + 3;
 const LINKS: [&str; 4] = ["https://dalink.to/kassidytv", "https://t.me/kassidytv", "https://twitch.tv/kassidyTV", "https://discord.com/invite/X4NBcDF3Mr"];
 
 fn w(s: &str) -> Vec<u16> {
@@ -186,7 +187,40 @@ fn blit(h: HWND, pm: &tiny_skia::Pixmap, clear: f32) {
     }
 }
 
+/// Общее с потоком обновления: что показать и что поставить.
+#[derive(Default)]
+struct Post {
+    st: Mutex<Upd>,
+    rel: Mutex<Option<net::Rel>>,
+}
+fn upd_say(p: &Post, h: isize, u: Upd) {
+    *p.st.lock().unwrap() = u;
+    unsafe {
+        let _ = PostMessageW(Some(HWND(h as _)), WM_UPD, WPARAM(0), LPARAM(0));
+    }
+}
+fn upd_fail(e: net::Fail) -> Upd {
+    Upd::Fail(match e {
+        net::Fail::Net => 0,
+        net::Fail::Sum => 1,
+        net::Fail::Disk => 2,
+    })
+}
+/// quiet — проверка при запуске: без связи молчим.
+fn upd_check(p: Arc<Post>, h: isize, quiet: bool) {
+    std::thread::spawn(move || match net::check() {
+        Ok(Some(r)) => {
+            let v = r.ver.clone();
+            *p.rel.lock().unwrap() = Some(r);
+            upd_say(&p, h, Upd::New(v));
+        }
+        Ok(None) => upd_say(&p, h, Upd::Last),
+        Err(_) if quiet => {}
+        Err(e) => upd_say(&p, h, upd_fail(e)),
+    });
+}
 struct App {
+    post: Arc<Post>,
     h: HWND,
     ui: Ui,
     fonts: Fonts,
@@ -423,6 +457,33 @@ impl App {
                 self.ui.cfg.dev = if k == 0 { String::new() } else { self.ui.devs[k - 1].0.clone() };
                 self.want();
             }
+            Act::Update => match self.ui.upd.clone() {
+                Upd::Look | Upd::Load(_) => {}
+                Upd::New(_) => {
+                    let (p, h) = (self.post.clone(), self.h.0 as isize);
+                    let Some(r) = p.rel.lock().unwrap().clone() else { return };
+                    self.ui.upd = Upd::Load(0);
+                    std::thread::spawn(move || {
+                        let mut last = 0;
+                        let e = net::install(&r, |n| {
+                            // точный размер не важен, полоса идёт до 99
+                            let k = (n / 50_000).min(99) as u8;
+                            if k != last {
+                                last = k;
+                                upd_say(&p, h, Upd::Load(k));
+                            }
+                        });
+                        upd_say(&p, h, e.map_or_else(upd_fail, |_| Upd::Load(100)));
+                    });
+                }
+                Upd::Fail(2) => unsafe {
+                    ShellExecuteW(None, wide!("open"), wide!("https://github.com/kassidyus/leviathan-abi-sound-helper/releases/latest"), None, None, SW_SHOWNORMAL);
+                },
+                _ => {
+                    self.ui.upd = Upd::Look;
+                    upd_check(self.post.clone(), self.h.0 as isize, false);
+                }
+            },
             Act::Help => open_help(self.h, self.ui.cfg.en, false),
             Act::Lang(e) => {
                 self.ui.cfg.en = e;
@@ -481,6 +542,19 @@ impl App {
                 for h in hits {
                     self.ui.hear(h.group, h.part, h.score);
                     unsafe { SetTimer(Some(self.h), 1, 33, None) };
+                }
+            }
+            WM_UPD => {
+                self.ui.upd = self.post.st.lock().unwrap().clone();
+                if self.ui.upd == Upd::Load(100) {
+                    // новый файл уже на месте: запускаем его и уступаем
+                    self.save();
+                    let ok = std::env::current_exe().is_ok_and(|e| std::process::Command::new(e).arg("--again").spawn().is_ok());
+                    if ok {
+                        self.dead = true
+                    } else {
+                        self.ui.upd = Upd::Fail(2)
+                    }
                 }
             }
             WM_TIMER => {
@@ -584,6 +658,12 @@ unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
 }
 pub fn main() {
     let again = std::env::args().any(|a| a == "--again");
+    // проба обновления: скачать, сверить, подменить себя
+    #[cfg(feature = "wine")]
+    if std::env::args().any(|a| a == "--upd") {
+        let r = net::check().and_then(|r| r.map_or(Err(net::Fail::Net), |r| net::install(&r, |_| {})));
+        std::process::exit(match r { Ok(()) => 0, Err(net::Fail::Net) => 10, Err(net::Fail::Sum) => 11, Err(net::Fail::Disk) => 12 });
+    }
     unsafe {
         // при перезапуске с правами старое окно успевает закрыться
         for k in 0.. {
@@ -613,7 +693,8 @@ pub fn main() {
         let (x, y) = if first { (GetSystemMetrics(SM_CXSCREEN) / 2 - 220, 90) } else { cfg.pos };
         let h = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_APPWINDOW | WS_EX_NOACTIVATE, CLASS, wide!("LEVIATHAN ABI SOUND HELPER (LASH)"), WS_POPUP | WS_MINIMIZEBOX | WS_SYSMENU, x, y, 10, 10, None, None, Some(hi.into()), None).unwrap();
         let air = Arc::new(Air::default());
-        let mut a = App { h, ui: Ui { cfg, items: items(), devs: devices(), admin: IsUserAnAdmin().as_bool(), ..Default::default() }, fonts: Fonts::new(), air: air.clone(), down: None, drag: None, s: GetDpiForWindow(h).max(96) as f32 / 96.0, dead: false };
+        let post = Arc::new(Post::default());
+        let mut a = App { h, post: post.clone(), ui: Ui { cfg, items: items(), devs: devices(), admin: IsUserAnAdmin().as_bool(), ..Default::default() }, fonts: Fonts::new(), air: air.clone(), down: None, drag: None, s: GetDpiForWindow(h).max(96) as f32 / 96.0, dead: false };
         a.want();
         a.reg();
         a.fit();
@@ -621,6 +702,8 @@ pub fn main() {
         APP.with(|x| *x.borrow_mut() = Some(a));
         let _ = ShowWindow(h, SW_SHOWNOACTIVATE);
         let hh = h.0 as isize;
+        net::tidy();
+        upd_check(post, hh, true);
         let th = std::thread::spawn(move || listen(air, hh));
         let mut m = MSG::default();
         while GetMessageW(&mut m, None, 0, 0).as_bool() {

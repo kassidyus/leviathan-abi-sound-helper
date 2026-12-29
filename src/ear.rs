@@ -10,6 +10,9 @@ const HOP: usize = RATE / 10;
 /// Самый длинный звук: столько ждём, прежде чем решить, какой из похожих подошёл лучше.
 const WAIT: i64 = (RATE * 46 / 100) as i64;
 
+/// Сколько отсчётов перед звуком считать фоном (100 мс).
+const BACK: usize = RATE / 10;
+
 struct Tpl {
     group: usize,
     part: u8,
@@ -94,7 +97,7 @@ impl Ear {
             t.iter().enumerate().for_each(|(i, v)| f[i].re = v / e);
             fwd.process(&mut f);
             let part = 1 + (tpl.len() % 2) as u8;
-            tpl.push(Tpl { part, group: v[0].as_bytes()[0] as usize - 65, len: t.len(), f });
+            tpl.push(Tpl { part, group: v[0].parse().unwrap(), len: t.len(), f });
         }
         Ear { tpl, fwd, inv, buf: vec![0.0; N], end: 0, fresh: 0, dec: Dec::new(), pend: vec![], said: vec![], level: 0.0, min: 0.33 }
     }
@@ -161,7 +164,13 @@ impl Ear {
                             best = (q, i);
                         }
                     }
-                    if best.0 >= self.min {
+                    // Слабое совпадение бывает у своего звука только в шуме. Если перед звуком было
+                    // тихо, а совпало еле-еле, это другой звук.
+                    let i = best.1;
+                    let back = (cum[i] - cum[i.saturating_sub(BACK)]) / BACK as f64;
+                    let here = ((cum[i + t.len] - cum[i]) / t.len as f64).max(1e-14);
+                    let clean = (1.0 - back / here).max(0.0).sqrt() as f32;
+                    if best.0 >= self.min && (best.0 >= 0.5 || best.0 >= 0.6 * clean) {
                         got.push(Hit { group: t.group, part: t.part, score: best.0.min(1.0), at: self.end - (N - best.1) as i64 });
                     }
                 }
@@ -193,6 +202,11 @@ impl Ear {
         // отзвук внутри того же звука, например у чайника
         let far = RATE as i64 * 16 / 100;
         if h.score < 0.5 && self.said.iter().chain(&self.pend).any(|p| p.group == h.group && p.score > 0.7 && (p.at - h.at).abs() < far) {
+            return;
+        }
+        // слабая похожесть в хвосте только что узнанного звука
+        let tail = RATE as i64 * 42 / 100;
+        if h.score < 0.42 && self.said.iter().chain(&self.pend).any(|p| p.score > 0.7 && h.at > p.at && h.at - p.at < tail) {
             return;
         }
         match self.pend.iter_mut().find(|p| (p.at - h.at).abs() < near) {

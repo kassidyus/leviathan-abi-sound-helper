@@ -2,7 +2,7 @@
 
 # LEVIATHAN ABI SOUND HELPER (LASH) by KASSIDY
 
-**Узнаёт предметы в Arena Breakout: Infinite по звуку и подсказывает, может ли вещь быть красной.** Для Windows 10 и 11, один файл, без установки.
+**Узнаёт предметы в Arena Breakout: Infinite по звуку и показывает, что это может быть.** Для Windows 10 и 11, один файл, без установки.
 
 [Скачать](../../releases/latest) · [Как пользоваться](#как-пользоваться) · [Проверить файл](#скачать-и-проверить) · [English](#english)
 
@@ -13,31 +13,26 @@
 
 ## Что умеет
 
-- **Показывает все вещи с таким же звуком.** В базе 93 предмета: 32 красных, а также 43 золотых и 18 фиолетовых, которые звучат как красные.
-- **Делает вывод по размеру.** Сразу видно, какой размер бывает только у красных, какой под вопросом, а какой точно не красный.
+- **«Этот звук»:** все вещи, которые звучат так же. В базе 137 предметов: 32 красных, 64 золотых и 41 фиолетовый.
+- **«Похожий звук»:** группа, которую легко спутать на слух, если такая есть.
+- **Показывает размер.** Квадратики в углу картинки помогают отличить вещи с одинаковым звуком.
 - **Различает «взял» и «положил».** Для каждой группы записаны оба звука.
 - **Успевает за быстрыми рывками** и помнит три прошлых звука.
 - **Работает сквозь шум.** Громкость игры на распознавание не влияет.
 - **Не мешает играть.** Клавиша старта, компактный вид, прозрачность. Клик по окну не забирает фокус у игры.
+- **Обновляется сама.** Когда выходит новая версия, появляется кнопка «Обновить».
 - **Русский и английский** интерфейс.
 
 ## Как пользоваться
 
 1. Подойди к торговцу и нажми **«Старт»** или **F8**.
 2. Перетащи предмет. Программа покажет, что звучит так же.
-3. Сравни размер вещи с подсказкой.
+3. Если вещей несколько, сравни размер: квадратики в углу показывают, сколько клеток она занимает.
 4. Закончишь: **«Стоп»** или снова **F8**.
 
-![Выводы по размеру](docs/verdict.png)
+![Похожий звук](docs/similar.png)
 
-| Подсказка | Что значит |
-|---|---|
-| **Красное 2×3** | С этим звуком и размером в базе только красные |
-| **Может быть 2×2 (5 из 7)** | Такого размера семь вещей, пять из них красные |
-| **Не красное 1×1** | Красных такого размера с этим звуком в базе нет |
-| **Точно, Вероятно, Возможно** | Насколько чисто совпал звук |
-
-Квадратики в углу картинки показывают размер, полоска снизу показывает редкость.
+Красные идут первыми, потом золотые и фиолетовые. Полоска под картинкой показывает редкость.
 
 ### Настройки
 
@@ -48,6 +43,7 @@
 | Прозрачность | Чтобы окно меньше закрывало игру |
 | Клавиша | Любая. Буквы и цифры только вместе с Ctrl или Alt |
 | При «Стоп» | Сворачивать окно или нет |
+| Обновления | Проверить новую версию вручную |
 | Права админа | Нужны, только если клавиша не срабатывает, пока открыта игра |
 
 ![Настройки](docs/settings.png)
@@ -62,8 +58,8 @@
 ## Ограничения
 
 - В базе нет вещей размером 1×3 и 3×1, фиолетовых 1×1, а также синих и ниже.
-- Вывод «красное» верен для вещей из базы. Обновление игры может добавить новые вещи или поменять звуки.
-- Повёрнутая вещь занимает клетки иначе: 2×3 превращается в 3×2.
+- Обновление игры может добавить новые вещи или поменять звуки.
+- «Похожий звук» подобран по записям, это подсказка, а не точное совпадение.
 
 ## Скачать и проверить
 
@@ -72,7 +68,7 @@
 > [!IMPORTANT]
 > **Перед запуском сверь SHA-256.** Если в файле изменён хотя бы один байт, отпечаток будет другим.
 
-**SHA-256 файла `LASH.exe`, версия <!--ver-->1.3.0<!--/ver-->:**
+**SHA-256 файла `LASH.exe`, версия <!--ver-->1.5.0<!--/ver-->:**
 
 <code><!--sha-->появится после выпуска<!--/sha--></code>
 
@@ -92,6 +88,10 @@
 
 Если Windows покажет синее окно SmartScreen, нажми «Подробнее» → «Выполнить в любом случае». Оно появляется, потому что у программы нет платной цифровой подписи.
 
+## Обновления
+
+При запуске программа спрашивает у GitHub, вышла ли новая версия. Если вышла, нажми зелёную кнопку «Обновить». Файл ставится только после сверки SHA-256. Проверить вручную можно в настройках. Звук и настройки никуда не отправляются.
+
 ## Обратная связь
 
 Идеи и вещи, которые не распознаются, пиши в [Discord](https://discord.com/invite/X4NBcDF3Mr) или в [Issues](../../issues).
@@ -108,7 +108,7 @@
 
 # English
 
-**Recognises items in Arena Breakout: Infinite by their sound and tells you whether an item could be red.** For Windows 10 and 11, a single file, nothing to install.
+**Recognises items in Arena Breakout: Infinite by their sound and shows what they could be.** For Windows 10 and 11, a single file, nothing to install.
 
 [Download](../../releases/latest) · [How to use](#how-to-use) · [Verify the file](#download-and-verify)
 
@@ -117,31 +117,26 @@
 
 ## Features
 
-- **Shows every item with the same sound.** The library has 93 items: 32 red, plus 43 gold and 18 purple that sound like a red one.
-- **Concludes by size.** You see at once which size is only ever red, which is uncertain and which is not red.
+- **This sound:** every item that sounds the same. The library has 137 items: 32 red, 64 gold and 41 purple.
+- **Similar sound:** a group that is easy to confuse by ear, when there is one.
+- **Shows the size.** The squares in the corner of a picture help tell apart items with the same sound.
 - **Tells picking up from putting down.** Both sounds are recorded for every group.
 - **Keeps up with quick drags** and remembers the three previous sounds.
 - **Works through noise.** Game volume does not affect recognition.
 - **Stays out of the way.** Start hotkey, compact view, transparency. Clicking the window does not take focus from the game.
+- **Updates itself.** When a new version is out, an Update button appears.
 - **Russian and English** interface.
 
 ## How to use
 
 1. Go to the merchant and press **Start** or **F8**.
 2. Drag an item. The program shows what sounds the same.
-3. Compare the item's size with the hint.
+3. If there are several items, compare the size: the squares in the corner show how many cells an item takes.
 4. When done, press **Stop** or **F8** again.
 
 The program picks the language from Windows. To change it, open settings and choose **English** in the "Язык / Language" row.
 
-| Hint | Meaning |
-|---|---|
-| **Red 2×3** | Every library item with this sound and size is red |
-| **May be red 2×2 (5 of 7)** | Seven items have this size, five of them are red |
-| **Not red 1×1** | No red item in the library has this sound and size |
-| **Exact, Probably, Maybe** | How cleanly the sound matched |
-
-The squares in the corner of a picture show its size, the line at the bottom shows its rarity.
+Red items come first, then gold and purple. The line under a picture shows its rarity.
 
 ### Settings
 
@@ -152,6 +147,7 @@ The squares in the corner of a picture show its size, the line at the bottom sho
 | Transparency | Makes the window cover less of the game |
 | Hotkey | Any key. Letters and digits only with Ctrl or Alt |
 | On stop | Minimise the window or not |
+| Updates | Check for a new version by hand |
 | Admin rights | Only needed if the hotkey does not work while the game is open |
 
 ### Troubleshooting
@@ -164,8 +160,8 @@ The squares in the corner of a picture show its size, the line at the bottom sho
 ## Limitations
 
 - The library has no 1×3 or 3×1 items, no purple 1×1 items and nothing blue or below.
-- "Red" is true for items in the library. A game update may add new items or change sounds.
-- A rotated item takes its cells differently: 2×3 becomes 3×2.
+- A game update may add new items or change sounds.
+- Similar sound is picked from recordings. It is a hint, not an exact match.
 
 ## Download and verify
 
@@ -174,7 +170,7 @@ Download the program **only** from [Releases](../../releases/latest).
 > [!IMPORTANT]
 > **Check the SHA-256 before running the file.** If even one byte has changed, the fingerprint will be different.
 
-**SHA-256 of `LASH.exe`, version <!--ver-->1.3.0<!--/ver-->:**
+**SHA-256 of `LASH.exe`, version <!--ver-->1.5.0<!--/ver-->:**
 
 <code><!--sha-->available after release<!--/sha--></code>
 
@@ -193,6 +189,10 @@ Download the program **only** from [Releases](../../releases/latest).
 ❌ It does not match: the file is damaged, altered or a different version. Do not run it, download it again.
 
 If Windows shows a blue SmartScreen window, click "More info" → "Run anyway". It appears because the program has no paid code-signing certificate.
+
+## Updates
+
+At start the program asks GitHub whether a new version is out. If it is, press the green Update button. The file is installed only after its SHA-256 is verified. You can also check by hand in settings. Your sound and settings are never sent anywhere.
 
 ## Feedback
 

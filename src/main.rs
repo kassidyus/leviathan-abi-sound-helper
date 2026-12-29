@@ -5,6 +5,8 @@ mod ear;
 mod gfx;
 mod ui;
 #[cfg(windows)]
+mod net;
+#[cfg(windows)]
 mod win;
 
 pub fn ear() -> ear::Ear {
@@ -32,7 +34,7 @@ fn main() {
         for h in e.push(c) {
             let s = h.at as f32 / ear::RATE as f32;
             lat = lat.max(i as f32 / 100.0 - s);
-            println!("{s:.2} {} {:.3}", (65 + h.group as u8) as char, h.score);
+            println!("{s:.2} {} {:.3}", h.group, h.score);
         }
     }
     eprintln!("cpu {:.2}% maxlat {lat:.2}", t.elapsed().as_secs_f32() / (x.len() as f32 / 48000.0) * 100.0);
@@ -49,6 +51,7 @@ fn shots(dir: &str) {
         c.pm.save_png(format!("{dir}/{n}.png")).unwrap();
     };
     go("1", &|_| {});
+    go("u", &|u| { u.on = true; u.upd = ui::Upd::New("1.6.0".into()); u.cfg.gear = true; u.hear(1, 1, 0.9) });
     go("2", &|u| { u.on = true; u.level = 0.4; u.hear(0, 1, 0.99) });
     go("3", &|u| { u.on = true; u.level = 0.2; for g in [2, 7, 0, 1] { u.hear(g, 1, 0.97) } u.cfg.gear = true; u.flash = 0.0 });
     go("4", &|u| { u.on = true; u.cfg.compact = true; u.hear(2, 1, 0.64) });
@@ -61,7 +64,7 @@ fn shots(dir: &str) {
         c.pm.save_png(format!("{dir}/h{}.png", en as u8)).unwrap();
         println!("справка {h}");
     }
-    for g in 0..10 {
+    for g in 0..base::NEAR.len() {
         go(&format!("z{g}"), &|u| { u.on = true; u.cfg.compact = true; u.hear(g, 3, 0.99); u.flash = 0.0 });
     }
     go("6", &|u| { u.on = true; u.cfg.compact = true; u.hear(9, 1, 0.99) });

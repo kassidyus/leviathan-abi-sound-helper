@@ -22,3 +22,19 @@ jobs:
           if ($p.HasExited) { "Закрылась, код $($p.ExitCode)"; exit 1 }
           "Память: $([math]::Round($p.WorkingSet64/1MB)) МБ, окно: $($p.MainWindowTitle)"
           Stop-Process $p
+      - name: Обновление
+        shell: pwsh
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # тестовая сборка берёт чужой релиз: проверяем скачивание, отпечаток и подмену файла
+          cargo build --release --locked --features wine --target-dir test
+          mkdir u | Out-Null; Copy-Item test\release\LASH.exe u\LASH.exe
+          $was = (Get-FileHash u\LASH.exe).Hash
+          $p = Start-Process u\LASH.exe --upd -PassThru -Wait
+          "Код $($p.ExitCode)"; if ($p.ExitCode -ne 0) { exit 1 }
+          $want = (gh api repos/kassidyus/leviathan-island/releases/latest --jq '[.assets[]|select(.digest)][0].digest').Substring(7).ToUpper()
+          $new = (Get-FileHash u\LASH.exe).Hash; $old = (Get-FileHash u\LASH.old).Hash
+          "Новый $new, прошлый сохранён: $($old -eq $was)"
+          if ($new -ne $want -or $old -ne $was -or (Test-Path u\LASH.new)) { exit 1 }

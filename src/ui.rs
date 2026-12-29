@@ -96,6 +96,20 @@ pub enum Act {
     Admin,
     Link(u8),
     Help,
+    /// проверить обновления или поставить найденное
+    Update,
+}
+/// Что с обновлением.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum Upd {
+    #[default]
+    Idle,
+    Look,
+    Last,
+    New(String),
+    Load(u8),
+    /// 0 — нет связи, 1 — файл битый, 2 — нельзя записать
+    Fail(u8),
 }
 pub struct Seen {
     /// какие звуки совпали: 1 — взял, 2 — положил
@@ -119,6 +133,7 @@ pub struct Ui {
     pub bind: bool,
     pub msg: String,
     pub admin: bool,
+    pub upd: Upd,
     pub hover: Option<Act>,
     pub hits: Vec<(R, Act)>,
 }
@@ -182,48 +197,24 @@ impl Ui {
         }
         self.flash = 1.0;
     }
-    /// Что можно сказать по размеру: только красные, спорные (красных, всего), без красных.
-    fn sizes(&self, g: usize) -> [Vec<(u8, u8, usize, usize)>; 3] {
-        let mut m: Vec<(u8, u8, usize, usize)> = vec![];
-        for i in self.of(g) {
-            let k = match m.iter().position(|x| (x.0, x.1) == (i.w, i.h)) {
-                Some(k) => k,
-                None => {
-                    m.push((i.w, i.h, 0, 0));
-                    m.len() - 1
-                }
-            };
-            m[k].2 += (i.rar == 'r') as usize;
-            m[k].3 += 1;
-        }
-        m.sort_by_key(|x| (std::cmp::Reverse(x.2 * 1000 / x.3), std::cmp::Reverse(x.0 * x.1), x.0));
-        let f = |p: &dyn Fn(&(u8, u8, usize, usize)) -> bool| m.iter().copied().filter(|x| p(x)).collect::<Vec<_>>();
-        [f(&|x| x.2 == x.3), f(&|x| x.2 > 0 && x.2 < x.3), f(&|x| x.2 == 0)]
-    }
-    fn rows(&self, g: usize) -> usize {
-        self.sizes(g).iter().filter(|v| !v.is_empty()).count()
-    }
     fn of(&self, g: usize) -> impl Iterator<Item = &Item> {
         self.items.iter().filter(move |i| i.group == g)
     }
     fn grid(n: usize) -> (usize, f32) {
-        let c = match n {
-            0..=3 => 3,
-            4..=8 => 4,
-            9..=10 => 5,
-            _ => 6,
-        };
-        (c, (W - 2.0 * M - 20.0 - 8.0 * (c - 1) as f32) / c as f32)
+        let c = if n > 10 { 6 } else { 5 };
+        (c, (W - 2.0 * M - 20.0 - 7.0 * (c - 1) as f32) / c as f32)
+    }
+    /// Высота рамки с картинками группы.
+    fn block(&self, g: usize) -> f32 {
+        let n = self.of(g).count();
+        let (c, z) = Self::grid(n);
+        let rows = n.div_ceil(c) as f32;
+        20.0 + rows * z + (rows - 1.0) * 7.0
     }
     fn cards(&self) -> f32 {
         match self.seen.first() {
             None => 118.0,
-            Some(s) => {
-                let n = self.of(s.group).count();
-                let (c, z) = Self::grid(n);
-                let rows = n.div_ceil(c) as f32;
-                40.0 + self.rows(s.group) as f32 * 25.0 + 7.0 + rows * z + (rows - 1.0) * 8.0 + 10.0
-            }
+            Some(s) => 24.0 + self.block(s.group) + base::NEAR[s.group].map_or(0.0, |g| 34.0 + self.block(g)),
         }
     }
     fn head(&self) -> f32 {
@@ -233,11 +224,14 @@ impl Ui {
         let mut h = self.head() + self.cards() + 16.0;
         if !self.cfg.compact {
             h += 52.0 + 22.0;
+            if self.banner().is_some() {
+                h += 48.0
+            }
             if self.seen.len() > 1 {
                 h += 84.0
             }
             if self.cfg.gear {
-                h += 8.0 + 7.0 * 42.0 + 32.0
+                h += 8.0 + 8.0 * 42.0 + 32.0
             }
             h += 56.0;
         }
@@ -300,6 +294,17 @@ impl Ui {
                 c.fill(&skew(r(q.x, q.y, (q.w * self.level.min(1.0)).max(6.0), q.h), 3.0), OK, 1.0);
             }
             y += 20.0;
+        }
+        if let Some(t) = self.banner().filter(|_| !cmp) {
+            let q = r(M, y, W - 2.0 * M, 38.0);
+            let h = self.hot(Act::Update);
+            c.cut(q, 10.0, if h { [120, 240, 178] } else { OK }, 1.0);
+            let w = c.tw(F::Bold, 16.5, &t);
+            let x = q.x + (q.w - w - 25.0) / 2.0;
+            c.icon("down", x, y + 10.0, 18.0, DEEP, 1.0);
+            c.text(x + 25.0, y + 25.0, F::Bold, 16.5, DEEP, &t);
+            self.hits.push((q, Act::Update));
+            y += 48.0;
         }
         self.panel(c, y);
         y += self.cards();
@@ -371,9 +376,9 @@ impl Ui {
         self.hits.push((q, Act::Toggle));
     }
     fn panel(&self, c: &mut Canvas, y: f32) {
-        let q = r(M, y, W - 2.0 * M, self.cards());
-        c.cut(q, 14.0, HULL, 1.0);
         let Some(s) = self.seen.first() else {
+            let q = r(M, y, W - 2.0 * M, self.cards());
+            c.cut(q, 14.0, HULL, 1.0);
             c.cut_line(q, 14.0, SEAM, 1.0);
             let (a, b) = if self.on {
                 (self.t("Слушаю", "Listening"), self.t("Перетащи предмет, покажу похожие по звуку", "Drag an item to see what sounds like it"))
@@ -385,46 +390,25 @@ impl Ui {
             c.text_c(W / 2.0, m + 21.0, F::Text, 15.0, DIM, b);
             return;
         };
-        let mut l: Vec<&Item> = self.of(s.group).collect();
+        c.text(M + 2.0, y + 15.0, F::Bold, 17.0, BONE, self.t("Этот звук", "This sound"));
+        self.group(c, y + 24.0, s.group, true);
+        if let Some(g) = base::NEAR[s.group] {
+            let y = y + 24.0 + self.block(s.group);
+            c.text(M + 2.0, y + 25.0, F::Bold, 17.0, FOG, self.t("Похожий звук", "Similar sound"));
+            self.group(c, y + 34.0, g, false);
+        }
+    }
+    fn group(&self, c: &mut Canvas, y: f32, g: usize, main: bool) {
+        let mut l: Vec<&Item> = self.of(g).collect();
         // красные первыми, крупные раньше мелких
         l.sort_by_key(|i| ("rgpb".find(i.rar), std::cmp::Reverse(i.w * i.h), i.w));
-        c.cut_line(q, 14.0, mix(SEAM, BONE, self.flash), 1.0);
-        let n = l.len();
-        let sure = s.score >= 0.7 || (s.parts == 3 && s.score >= 0.45);
-        let (word, col) = if sure {
-            (self.t("Точно этот звук", "Exact sound"), OK)
-        } else if s.score >= 0.45 {
-            (self.t("Вероятно", "Probably"), GOLD)
-        } else {
-            (self.t("Возможно", "Maybe"), FOG)
-        };
-        c.text(q.x + 15.0, q.y + 27.0, F::Head, 19.0, col, word);
-        c.text_r(q.right() - 12.0, q.y + 26.0, F::Bold, 15.5, FOG, &format!("{:.0}%", s.score * 100.0));
-        let mut y = q.y + 38.0;
-        let z = self.sizes(s.group);
-        let only = z[1].is_empty() && z[2].is_empty();
-        let names = [
-            if only { self.t("ТОЛЬКО КРАСНОЕ", "RED ONLY") } else { self.t("КРАСНОЕ", "RED") },
-            self.t("МОЖЕТ БЫТЬ", "MAY BE RED"),
-            self.t("НЕ КРАСНОЕ", "NOT RED"),
-        ];
-        for (k, v) in z.iter().enumerate().filter(|(_, v)| !v.is_empty()) {
-            let (bg, fg) = [(RED, DEEP), ([84, 40, 34], BONE), (LIFT, FOG)][k];
-            let w = c.tw(F::Bold, 14.5, names[k]) + 18.0;
-            c.cut(r(q.x + 10.0, y, w, 21.0), 6.0, bg, 1.0);
-            c.text(q.x + 19.0, y + 15.5, F::Bold, 14.5, fg, names[k]);
-            let t: Vec<String> = v
-                .iter()
-                .map(|(a, b, n, m)| if k == 1 { format!("{a}×{b} ({n} {} {m})", self.t("из", "of")) } else { format!("{a}×{b}") })
-                .collect();
-            c.text(q.x + w + 20.0, y + 16.0, F::Bold, 16.5, if k == 2 { FOG } else { BONE }, &t.join("   "));
-            y += 25.0;
-        }
-        let top = y + 7.0;
-        let (cols, z) = Self::grid(n);
+        let q = r(M, y, W - 2.0 * M, self.block(g));
+        c.cut(q, 12.0, HULL, 1.0);
+        let col = l.first().map_or(SEAM, |i| rarity(i.rar));
+        c.cut_line(q, 12.0, if main { mix(col, [255, 255, 255], self.flash) } else { SEAM }, 1.0);
+        let (cols, z) = Self::grid(l.len());
         for (k, i) in l.iter().enumerate() {
-            let t = r(q.x + 10.0 + (k % cols) as f32 * (z + 8.0), top + (k / cols) as f32 * (z + 8.0), z, z);
-            tile(c, t, i);
+            tile(c, r(q.x + 10.0 + (k % cols) as f32 * (z + 7.0), q.y + 10.0 + (k / cols) as f32 * (z + 7.0), z, z), i);
         }
     }
     fn row(&self, c: &mut Canvas, y: f32, s: &str) {
@@ -496,6 +480,19 @@ impl Ui {
             self.opt(c, r(x, y, w, 33.0), Act::Admin, self.t("Перезапустить с правами", "Restart as admin"), false);
         }
         y += st;
+        self.row(c, y, self.t("Обновления", "Updates"));
+        let t = match &self.upd {
+            Upd::Idle => self.t("Проверить", "Check now").to_string(),
+            Upd::Look => self.t("Проверяю…", "Checking…").into(),
+            Upd::Last => self.t("Последняя версия", "Up to date").into(),
+            Upd::New(v) => format!("{} {v}", self.t("Обновить до", "Update to")),
+            Upd::Load(p) => format!("{} {p}%", self.t("Скачиваю", "Downloading")),
+            Upd::Fail(0) => self.t("Нет связи, повторить", "No connection, retry").into(),
+            Upd::Fail(1) => self.t("Файл не прошёл проверку, повторить", "File check failed, retry").into(),
+            Upd::Fail(_) => self.t("Папка закрыта, открыть GitHub", "Folder is read-only, open GitHub").into(),
+        };
+        self.opt(c, r(x, y, w, 33.0), Act::Update, &t, false);
+        y += st;
         let (s, k) = if self.msg.is_empty() {
             (self.t("Права нужны, только если клавиша не срабатывает в игре", "Only needed if the hotkey does not work in game").to_string(), DIM)
         } else {
@@ -503,7 +500,15 @@ impl Ui {
         };
         c.text(M, y + 12.0, F::Text, 14.0, k, &s);
         c.text_r(W - M, y + 12.0, F::Text, 14.0, DIM, VER);
-        y0 + 8.0 + 7.0 * st + 32.0
+        y0 + 8.0 + 8.0 * st + 32.0
+    }
+    /// Зелёная полоса, когда есть что поставить.
+    fn banner(&self) -> Option<String> {
+        match &self.upd {
+            Upd::New(v) => Some(format!("{} {v}", self.t("Обновить до", "Update to"))),
+            Upd::Load(p) => Some(format!("{} {p}%", self.t("Скачиваю", "Downloading"))),
+            _ => None,
+        }
     }
     fn dev_name(&self) -> String {
         if self.cfg.dev.is_empty() {
@@ -594,9 +599,9 @@ const HELP_RU: &str = "# Важно
 2. Перетащи предмет. Программа покажет все предметы из своей базы с таким же звуком.
 3. Закончишь — нажми «Стоп» или снова F8.
 # Что в окне
-Одинаковый звук бывает у нескольких вещей, поэтому программа делает вывод по размеру. «Красное 2×3» — с этим звуком и размером в базе только красные. «Может быть 2×2 (5 из 7)» — такого размера семь вещей, из них пять красных. «Не красное» — красных такого размера нет.
-«Точно», «Вероятно», «Возможно» — насколько чисто совпал звук. Квадратики на картинке — размер, полоска снизу — редкость. В строке «Раньше» до трёх прошлых звуков.
-В базе красные вещи и золотые с фиолетовыми, у которых звук как у красных. Вещей 1×3 и 3×1 и фиолетовых 1×1 в ней нет. Если окно не изменилось, такого звука в базе нет или его заглушил шум.
+«Этот звук» — все вещи из базы, которые звучат так же. Сначала красные, потом золотые и фиолетовые. Если их несколько, сверь размер: квадратики в углу картинки показывают, сколько клеток занимает вещь. Полоска снизу — редкость.
+«Похожий звук» — группа, которую легко спутать на слух. Появляется, только если такая есть. В строке «Раньше» до трёх прошлых звуков.
+В базе нет вещей 1×3 и 3×1, фиолетовых 1×1, а также синих и ниже. Если окно не изменилось, такого звука в базе нет или его заглушил шум.
 # Порог
 Насколько звук должен совпасть, чтобы его показать. В тишине свои предметы дают 95–100%, чужие звуки обычно ниже 30%. Обычно хватает 33%. Если показывает лишнее, подними до 50%.
 # Звук
@@ -604,6 +609,8 @@ const HELP_RU: &str = "# Важно
 # Клавиша и окно
 Клавишу можно поменять или отключить в настройках. Буквы и цифры работают только вместе с Ctrl или Alt, чтобы не мешать игре. Если клавиша молчит, пока открыта игра, нажми «Перезапустить с правами».
 Кнопка с уголками в шапке включает компактный вид. Окно можно таскать за шапку, его место запоминается.
+# Обновления
+При запуске программа проверяет на GitHub, вышла ли новая версия. Если вышла, появится зелёная кнопка «Обновить». Файл ставится только после сверки отпечатка SHA-256. Больше программа в интернет ничего не отправляет.
 # Не узнаёт предмет?
 Напиши в Discord, кнопка внизу окна.";
 const HELP_EN: &str = "# Important
@@ -613,9 +620,9 @@ This is an unofficial program, not affiliated with the developers of Arena Break
 2. Drag an item. The program shows every item in its library with the same sound.
 3. When done, press Stop or F8 again.
 # What you see
-Several items can share one sound, so the program concludes by size. Red 2×3 means every library item with this sound and size is red. May be red 2×2 (5 of 7) means seven items of that size, five of them red. Not red means no red item has that size.
-Exact, Probably and Maybe show how cleanly the sound matched. The squares on a picture are its size, the bottom line its rarity. Earlier lists up to three previous sounds.
-The library has red items plus gold and purple ones that sound like a red one. Items 1×3 and 3×1 and purple 1×1 are not included. If nothing changes, the sound is not in the library or noise covered it.
+This sound lists every library item that sounds the same: red first, then gold and purple. If there are several, check the size: the squares in the corner show how many cells an item takes. The bottom line is its rarity.
+Similar sound is a group that is easy to confuse by ear. It appears only when there is one. Earlier lists up to three previous sounds.
+The library has no 1×3 or 3×1 items, no purple 1×1 items and nothing blue or below. If nothing changes, the sound is not in the library or noise covered it.
 # Threshold
 How close a match must be to show. In silence known items score 95–100%, other sounds are usually below 30%. 33% suits most cases. If it shows too much, raise it to 50%.
 # Sound
@@ -623,5 +630,7 @@ The bar under Start moves when the program hears sound. If it stays still, pick 
 # Hotkey and window
 Change or disable the hotkey in settings. Letters and digits work only with Ctrl or Alt so they don't get in the way of the game. If the hotkey is silent while the game is open, press Restart as admin.
 The corners button in the header switches to compact view. Drag the window by its header, its place is remembered.
+# Updates
+At start the program checks GitHub for a new version. If there is one, a green Update button appears. The file is installed only after its SHA-256 fingerprint is verified. The program sends nothing else online.
 # Item not recognised?
 Tell us on Discord, the button is at the bottom of the window.";

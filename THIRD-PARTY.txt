@@ -2,7 +2,7 @@ LEVIATHAN ABI SOUND HELPER (LASH) использует:
 
 - Шрифты Sofia Sans Condensed и Sofia Sans Extra Condensed, SIL Open Font License 1.1,
   (c) The Sofia Sans Project Authors, https://github.com/lettersoup/Sofia-Sans
-- Библиотеки Rust: tiny-skia (BSD-3-Clause), ab_glyph (Apache-2.0), rustfft, image,
+- Библиотеки Rust: tiny-skia (BSD-3-Clause), ab_glyph (Apache-2.0), rustfft, serde_json, image,
   windows (MIT или Apache-2.0)
 
 Изображения и звуки предметов принадлежат правообладателям Arena Breakout: Infinite.
